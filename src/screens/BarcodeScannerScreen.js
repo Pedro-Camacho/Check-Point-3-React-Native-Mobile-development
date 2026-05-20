@@ -1,26 +1,52 @@
 import { useState } from 'react';
-import { View, Text, Button, Alert } from 'react-native';
+import { View, Text, Button, Alert, ActivityIndicator } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
+import * as Location from 'expo-location';
 
 export default function BarcodeScannerScreen({ navigation }) {
   const [permission, requestPermission] = useCameraPermissions();
   const [scanned, setScanned] = useState(false);
+  const [capturing, setCapturing] = useState(false);
 
-  function handleBarcodeScanned({ data }) {
+  async function handleBarcodeScanned({ data }) {
     if (scanned) return;
-
     setScanned(true);
+    setCapturing(true);
 
-    Alert.alert('Código lido', data, [
-      {
-        text: 'OK',
-        onPress: () => {
-          navigation.navigate('Home', {
-            scannedBarcode: data,
-          });
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+
+      let location = null;
+      if (status === 'granted') {
+        const result = await Location.getCurrentPositionAsync({});
+        location = {
+          latitude: result.coords.latitude,
+          longitude: result.coords.longitude,
+        };
+      } else {
+        Alert.alert(
+          'Localização não disponível',
+          'Permissão negada. O produto será salvo sem localização.',
+        );
+      }
+
+      Alert.alert('Código lido', data, [
+        {
+          text: 'OK',
+          onPress: () => {
+            navigation.navigate('Home', {
+              scannedBarcode: data,
+              scannedLocation: location,
+            });
+          },
         },
-      },
-    ]);
+      ]);
+    } catch (error) {
+      Alert.alert('Erro', 'Não foi possível capturar a localização.');
+      setScanned(false);
+    } finally {
+      setCapturing(false);
+    }
   }
 
   if (!permission) {
@@ -72,16 +98,27 @@ export default function BarcodeScannerScreen({ navigation }) {
           Leitor de Código de Barras
         </Text>
 
-        <Text style={{ marginBottom: 20 }}>
-          Aponte a câmera para um código de barras.
-        </Text>
+        {capturing ? (
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              marginBottom: 20,
+            }}
+          >
+            <ActivityIndicator size="small" />
+            <Text style={{ marginLeft: 10 }}>Capturando localização...</Text>
+          </View>
+        ) : (
+          <Text style={{ marginBottom: 20 }}>
+            Aponte a câmera para um código de barras.
+          </Text>
+        )}
 
-        {scanned && (
+        {scanned && !capturing && (
           <Button
             title="Ler novamente"
-            onPress={() => {
-              setScanned(false);
-            }}
+            onPress={() => setScanned(false)}
           />
         )}
       </View>

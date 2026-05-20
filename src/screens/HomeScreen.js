@@ -7,10 +7,16 @@ import {
   updateProduct,
 } from "../firebase/productService";
 
+function formatLocation(loc) {
+  if (!loc) return "Não informada";
+  return `Lat: ${loc.latitude.toFixed(6)}, Lng: ${loc.longitude.toFixed(6)}`;
+}
+
 export default function HomeScreen({ navigation, route }) {
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
   const [barcode, setBarcode] = useState("");
+  const [location, setLocation] = useState(null);
   const [products, setProducts] = useState([]);
   const [editingProductId, setEditingProductId] = useState(null);
 
@@ -32,12 +38,16 @@ export default function HomeScreen({ navigation, route }) {
     if (route.params?.scannedBarcode) {
       setBarcode(String(route.params.scannedBarcode));
     }
-  }, [route.params?.scannedBarcode]);
+    if (route.params?.scannedLocation) {
+      setLocation(route.params.scannedLocation);
+    }
+  }, [route.params?.scannedBarcode, route.params?.scannedLocation]);
 
   function clearForm() {
     setName("");
     setPrice("");
     setBarcode("");
+    setLocation(null);
     setEditingProductId(null);
   }
 
@@ -51,6 +61,7 @@ export default function HomeScreen({ navigation, route }) {
       name: name.trim(),
       price: price.trim(),
       barcode: barcode ? String(barcode).trim() : "",
+      ...(location && { location }),
     };
 
     try {
@@ -74,6 +85,7 @@ export default function HomeScreen({ navigation, route }) {
     setName(product.name || "");
     setPrice(product.price || "");
     setBarcode(product.barcode || "");
+    setLocation(product.location || null);
     setEditingProductId(product.id);
   }
 
@@ -148,24 +160,32 @@ export default function HomeScreen({ navigation, route }) {
         onChangeText={setBarcode}
         style={{
           borderWidth: 1,
-          marginBottom: 20,
+          marginBottom: 10,
           padding: 10,
           borderRadius: 5,
         }}
       />
 
-      <Button
-        title={editingProductId ? "Atualizar produto" : "Cadastrar produto"}
-        onPress={handleSaveProduct}
-      />
+      {location && (
+        <Text style={{ marginBottom: 10, color: "#555", fontSize: 13 }}>
+          Localização capturada: {formatLocation(location)}
+        </Text>
+      )}
+
+      <View style={{ marginBottom: 10 }}>
+        <Button
+          title={editingProductId ? "Atualizar produto" : "Cadastrar produto"}
+          onPress={handleSaveProduct}
+        />
+      </View>
 
       {editingProductId && (
-        <View style={{ marginTop: 10 }}>
+        <View style={{ marginBottom: 20 }}>
           <Button title="Cancelar edição" onPress={handleCancelEdit} />
         </View>
       )}
 
-      <Text style={{ fontSize: 20, marginTop: 30, marginBottom: 10 }}>
+      <Text style={{ fontSize: 20, marginTop: 20, marginBottom: 10 }}>
         Produtos cadastrados
       </Text>
 
@@ -185,6 +205,7 @@ export default function HomeScreen({ navigation, route }) {
             <Text>Nome: {item.name}</Text>
             <Text>Preço: {item.price}</Text>
             <Text>Código de barras: {item.barcode || "Não informado"}</Text>
+            <Text>Localização: {formatLocation(item.location)}</Text>
 
             <View style={{ marginTop: 10 }}>
               <Button title="Editar" onPress={() => handleEditProduct(item)} />
